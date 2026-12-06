@@ -228,3 +228,26 @@ Short, chronological log of each phase and step—showing **which files were tou
 
 #### Verification
 - Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 6s (all `TokenAuthenticatorTest`, `AuthInterceptorTest`, `DataStoreTokenManagerTest` cases, Hilt codegen, and APK build passed).
+
+---
+
+### Step 4: Centralized Error Handling (`Resource<out T>` & `safeApiCall`)
+
+> All newly added files are marked with `[Phase 2 - Step 4]` so you can open each file and match it directly with this log.
+
+#### Files Handled (Why It Matters & What Was Done)
+
+1. **`core/common/Resource.kt`** — *Unified Result & Typed Error Wrapper*
+   - **Why it matters:** Gives repositories, use cases, and ViewModels one consistent contract (`Loading`, `Success`, `Error`) with strongly typed error categories instead of scattered `try/catch` blocks or fragile error strings.
+   - **What was done:** Added `sealed interface Resource<out T>` (`Loading`, `Success`, `Error`), `sealed interface AppError` (`Network`, `Timeout`, `Client(code)`, `Server(code)`, `Serialization`, `Unknown`), and helper extensions (`map`, `onSuccess`, `onError`, `onLoading`).
+
+2. **`core/network/SafeApiCall.kt`** — *Central Network Exception & HTTP Error Mapper*
+   - **Why it matters:** Wraps any Retrofit `Response<T>` call so every network failure (`UnknownHostException`, `ConnectException`, `IOException`, `SocketTimeoutException`, `SerializationException`, HTTP `4xx`/`5xx`) is converted into a clean `Resource.Error` in one place—while always rethrowing `CancellationException` to preserve coroutine structured concurrency.
+   - **What was done:** Added `safeApiCall { ... }`, `safeApiFlow { ... }` (emits `Loading` → result), and JSON error-body parsing (`message` / `error` fields) with sensible fallback messages for 400–599 codes.
+
+3. **`app/src/test/.../core/network/SafeApiCallTest.kt`** — *Unit Tests*
+   - **Why it matters:** Verifies every exception and HTTP error mapping path reliably on the JVM.
+   - **What was done:** Added 9 unit tests using **JUnit + Turbine + Coroutines Test** covering 200 Success, No Internet, Timeout, HTTP 400 JSON parsing, HTTP 500, Serialization error, `CancellationException` rethrow, `safeApiFlow` emissions, and `Resource.map`.
+
+#### Verification
+- Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 5s (all unit tests across Phase 2 and APK build passed).
