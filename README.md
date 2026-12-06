@@ -193,3 +193,38 @@ Short, chronological log of each phase and step—showing **which files were tou
 
 #### Verification
 - Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 5s (all `AuthInterceptorTest` and `DataStoreTokenManagerTest` cases, Hilt codegen, and APK build passed).
+
+---
+
+### Step 3: OkHttp `TokenAuthenticator` (401 Handling & Auto-Logout)
+
+> All newly added files and modified lines are marked with `[Phase 2 - Step 3]` so you can open each file and match it directly with this log.
+
+#### Files Handled (Why It Matters & What Was Done)
+
+1. **`core/common/SessionManager.kt`** — *Reactive Session / Logout Broadcaster*
+   - **Why it matters:** Clearing tokens on disk isn't enough—the UI/Navigation layer needs an instant signal to redirect the user back to Login when token refresh fails (removed redundant `core/common/.gitkeep`).
+   - **What was done:** Added `@Singleton` `SessionManager` exposing `sessionEvents: SharedFlow<SessionEvent>` with `notifySessionExpired()`.
+
+2. **`core/network/TokenRefreshApi.kt`** — *Dedicated `/auth/refresh` Endpoint*
+   - **Why it matters:** Defines the typed `@POST("auth/refresh")` contract and `@Serializable` request/response DTOs (`RefreshTokenRequest`, `RefreshTokenResponse`).
+   - **What was done:** Added `TokenRefreshApi` and its Kotlinx Serialization DTOs.
+
+3. **`core/network/TokenAuthenticator.kt`** — *Automatic 401 Recovery & Logout*
+   - **Why it matters:** Intercepts `401 Unauthorized` responses transparently so screens don't fail when an access token expires, while safely handling concurrent 401s and forcing logout if refresh fails.
+   - **What was done:** Implemented OkHttp `Authenticator` with:
+     - `MAX_RETRY_COUNT = 2` guard against infinite 401 loops.
+     - `synchronized(this)` double-check so parallel 401 calls reuse an already-refreshed token instead of calling `/auth/refresh` multiple times.
+     - Background `/auth/refresh` call → saves new tokens in `TokenManager` → retries failed request with `Authorization: Bearer <newToken>`.
+     - On missing refresh token or refresh failure → calls `tokenManager.clearTokens()` + `sessionManager.notifySessionExpired()` and returns `null`.
+
+4. **`core/network/NetworkModule.kt`** — *Isolated Refresh Client & Authenticator Wiring*
+   - **Why it matters:** Running `TokenRefreshApi` on a separate clean `OkHttpClient` (without `AuthInterceptor` or `TokenAuthenticator`) prevents both Hilt circular dependencies and recursive 401 loops.
+   - **What was done:** Added `provideTokenRefreshApi(...)` with its own clean `OkHttpClient` and registered `.authenticator(tokenAuthenticator)` on the main `OkHttpClient`.
+
+5. **`app/src/test/.../core/network/TokenAuthenticatorTest.kt`** — *Unit Tests*
+   - **Why it matters:** Verifies every 401 edge case reliably on the JVM.
+   - **What was done:** Added 5 unit tests using **JUnit + MockK + Turbine + Coroutines Test** covering 401 refresh + retry, logout + `SessionExpired` emission on refresh failure, missing refresh token, concurrent refresh deduplication, and max retry limit.
+
+#### Verification
+- Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 6s (all `TokenAuthenticatorTest`, `AuthInterceptorTest`, `DataStoreTokenManagerTest` cases, Hilt codegen, and APK build passed).

@@ -41,16 +41,42 @@ object NetworkModule {
             }
         }
 
+    // [Phase 2 - Step 3] Provided dedicated TokenRefreshApi without AuthInterceptor/Authenticator to prevent circular DI and 401 loops
+    @Provides
+    @Singleton
+    fun provideTokenRefreshApi(
+        loggingInterceptor: HttpLoggingInterceptor,
+        json: Json
+    ): TokenRefreshApi {
+        val refreshClient = OkHttpClient.Builder()
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(refreshClient)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(TokenRefreshApi::class.java)
+    }
+
     @Provides
     @Singleton
     fun provideOkHttpClient(
         // [Phase 2 - Step 2] Injected AuthInterceptor so every outgoing request gets the Bearer token header
         authInterceptor: AuthInterceptor,
+        // [Phase 2 - Step 3] Injected TokenAuthenticator to refresh expired tokens and retry 401 responses automatically
+        tokenAuthenticator: TokenAuthenticator,
         loggingInterceptor: HttpLoggingInterceptor
     ): OkHttpClient = OkHttpClient.Builder()
         // [Phase 2 - Step 2] Attached AuthInterceptor before loggingInterceptor so debug logs include the final auth header
         .addInterceptor(authInterceptor)
         .addInterceptor(loggingInterceptor)
+        // [Phase 2 - Step 3] Registered TokenAuthenticator for automatic 401 Unauthorized recovery
+        .authenticator(tokenAuthenticator)
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
