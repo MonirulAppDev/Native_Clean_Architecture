@@ -1,4 +1,5 @@
-package com.example.myapplication.ui.theme
+// [Phase 1 - Step 2] Moved Material3 Theme setup from ui.theme into core.ui.theme
+package com.example.myapplication.core.ui.theme
 
 import android.app.Activity
 import android.os.Build
