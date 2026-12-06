@@ -44,8 +44,12 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideOkHttpClient(
+        // [Phase 2 - Step 2] Injected AuthInterceptor so every outgoing request gets the Bearer token header
+        authInterceptor: AuthInterceptor,
         loggingInterceptor: HttpLoggingInterceptor
     ): OkHttpClient = OkHttpClient.Builder()
+        // [Phase 2 - Step 2] Attached AuthInterceptor before loggingInterceptor so debug logs include the final auth header
+        .addInterceptor(authInterceptor)
         .addInterceptor(loggingInterceptor)
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)

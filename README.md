@@ -170,3 +170,26 @@ Short, chronological log of each phase and step—showing **which files were tou
 
 #### Verification
 - Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 7s (all 4 `DataStoreTokenManagerTest` cases, Hilt codegen, and APK build passed).
+
+---
+
+### Step 2: OkHttp `AuthInterceptor`
+
+> All newly added files and modified lines are marked with `[Phase 2 - Step 2]` so you can open each file and match it directly with this log.
+
+#### Files Handled (Why It Matters & What Was Done)
+
+1. **`core/network/AuthInterceptor.kt`** — *Automatic Bearer Token Header Interceptor*
+   - **Why it matters:** Centralizes auth header injection so individual Retrofit API endpoints never have to manually pass `@Header("Authorization")`.
+   - **What was done:** Created `@Singleton` Hilt-injectable `AuthInterceptor` that reads `accessToken` from `TokenManager` and adds `Authorization: Bearer <token>` to outgoing requests. Safely skips blank/null tokens, preserves explicit `Authorization` headers, and supports `@Headers(AuthInterceptor.NO_AUTH_HEADER)` (stripping the internal marker header before sending) for public endpoints like login/register.
+
+2. **`core/network/NetworkModule.kt`** — *OkHttpClient Interceptor Wiring*
+   - **Why it matters:** Connects `AuthInterceptor` into the shared `OkHttpClient` used by Retrofit so every API call automatically runs through it.
+   - **What was done:** Injected `AuthInterceptor` into `provideOkHttpClient(...)` and registered it **before** `HttpLoggingInterceptor` so debug logs show the final outgoing headers.
+
+3. **`app/src/test/.../core/network/AuthInterceptorTest.kt`** — *Unit Tests*
+   - **Why it matters:** Ensures auth headers are attached reliably and public/custom requests are never broken.
+   - **What was done:** Added 4 unit tests using **JUnit + MockK** covering valid Bearer attachment, null/blank tokens, pre-existing `Authorization` headers, and `No-Authentication` public endpoints.
+
+#### Verification
+- Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 5s (all `AuthInterceptorTest` and `DataStoreTokenManagerTest` cases, Hilt codegen, and APK build passed).
