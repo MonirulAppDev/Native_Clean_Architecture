@@ -102,3 +102,42 @@ Short, chronological log of each phase and step—showing **which files were tou
 
 #### Verification
 - Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 3s (all theme moves, updated imports, KSP/Hilt tasks, and unit tests passed).
+
+---
+
+### Step 3: Dependency Injection (Hilt)
+
+> All newly added files and modified lines are marked with `[Phase 1 - Step 3]` so you can open each file and match it directly with this log.
+
+#### Files Handled (Why It Matters & What Was Done)
+
+1. **`MyApplication.kt`** — *Hilt Root Application Entry Point*
+   - **Why it matters:** Hilt requires an `Application` class annotated with `@HiltAndroidApp` to trigger code generation and create the app-wide `SingletonComponent` dependency graph.
+   - **What was done:** Created `MyApplication : Application()` with `@HiltAndroidApp`.
+
+2. **`app/src/main/AndroidManifest.xml`** — *App Manifest*
+   - **Why it matters:** Android won't launch `MyApplication` unless it is declared via `android:name`, and network calls require the `INTERNET` permission.
+   - **What was done:** Added `<uses-permission android:name="android.permission.INTERNET" />` and set `android:name=".MyApplication"` on `<application>`.
+
+3. **`MainActivity.kt`** — *UI Activity Entry Point*
+   - **Why it matters:** `@AndroidEntryPoint` enables Hilt injection inside `MainActivity` and allows Compose screens/Navigation to retrieve `@HiltViewModel` instances.
+   - **What was done:** Added `@AndroidEntryPoint` to `MainActivity`.
+
+4. **`app/build.gradle.kts`** — *Build Features Config*
+   - **Why it matters:** Needed to read `BuildConfig.DEBUG` safely so HTTP body logging only runs in debug builds.
+   - **What was done:** Enabled `buildConfig = true` inside `buildFeatures { ... }`.
+
+5. **`core/network/NetworkModule.kt`** — *Hilt Networking Module*
+   - **Why it matters:** Provides app-wide singletons for networking so every API service shares one configured `OkHttpClient`, `Json` serializer, and `Retrofit` instance (removed redundant `core/network/.gitkeep`).
+   - **What was done:** Installed in `SingletonComponent` with `@Provides @Singleton` functions for `Json`, `HttpLoggingInterceptor` (`BODY` in debug, `NONE` in release), `OkHttpClient` (30s timeouts), and `Retrofit` (with Kotlinx Serialization converter).
+
+6. **`core/storage/StorageModule.kt`** — *Hilt Local Storage Module*
+   - **Why it matters:** Guarantees only **one** `DataStore<Preferences>` instance exists per file in the entire app (multiple instances throw an `IllegalStateException` at runtime) (removed redundant `core/storage/.gitkeep`).
+   - **What was done:** Installed in `SingletonComponent` providing a singleton `DataStore<Preferences>` (`app_preferences`) via `PreferenceDataStoreFactory`.
+
+7. **`core/di/RepositoryModule.kt`** — *Hilt Repository Binding Module*
+   - **Why it matters:** Connects Clean Architecture `domain` repository interfaces to `data` implementations using `@Binds` (lighter than `@Provides` because Hilt generates less boilerplate).
+   - **What was done:** Created `abstract class RepositoryModule` installed in `SingletonComponent`, ready for `@Binds @Singleton` entries as `auth` and `home` repositories are built.
+
+#### Verification
+- Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 10s (`generateDebugBuildConfig`, `kspDebugKotlin`, `hiltAggregateDepsDebug`, `hiltJavaCompileDebug`, `assembleDebug`, and `testDebugUnitTest` all passed with Configuration Cache stored).

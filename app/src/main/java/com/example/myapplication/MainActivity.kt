@@ -13,7 +13,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 // [Phase 1 - Step 2] Updated theme import after moving ui/theme into core/ui/theme
 import com.example.myapplication.core.ui.theme.MyApplicationTheme
+// [Phase 1 - Step 3] Imported @AndroidEntryPoint so Hilt can inject dependencies into MainActivity
+import dagger.hilt.android.AndroidEntryPoint
 
+// [Phase 1 - Step 3] Annotated MainActivity with @AndroidEntryPoint as Hilt's UI entry point
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

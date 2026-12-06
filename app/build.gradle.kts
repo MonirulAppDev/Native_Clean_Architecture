@@ -39,6 +39,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // [Phase 1 - Step 3] Enabled BuildConfig so NetworkModule can switch HTTP logging via BuildConfig.DEBUG
+        buildConfig = true
     }
 }
 
