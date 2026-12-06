@@ -141,3 +141,32 @@ Short, chronological log of each phase and step—showing **which files were tou
 
 #### Verification
 - Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 10s (`generateDebugBuildConfig`, `kspDebugKotlin`, `hiltAggregateDepsDebug`, `hiltJavaCompileDebug`, `assembleDebug`, and `testDebugUnitTest` all passed with Configuration Cache stored).
+
+---
+
+## Phase 2: Authentication & Security Infrastructure
+
+### Step 1: Secure Token Storage (`TokenManager` + DataStore + Android Keystore)
+
+> All newly added files and modified lines are marked with `[Phase 2 - Step 1]` so you can open each file and match it directly with this log.
+
+#### Files Handled (Why It Matters & What Was Done)
+
+1. **`core/storage/TokenCipher.kt`** — *Android Keystore AES-GCM Encryption Helper*
+   - **Why it matters:** Plain Jetpack DataStore writes unencrypted files to disk, while `EncryptedSharedPreferences` (`security-crypto`) is deprecated. Using Android's built-in **AndroidKeyStore** (`AES/GCM/NoPadding`, 256-bit key + 12-byte IV) encrypts tokens natively with zero extra dependencies, and the `TokenCipher` interface keeps `TokenManager` easily testable.
+   - **What was done:** Added `TokenCipher` interface and `AndroidKeystoreTokenCipher` (`encrypt`, safe `decrypt` returning `null` on corrupted payloads).
+
+2. **`core/storage/TokenManager.kt`** — *Secure Auth Token Manager*
+   - **Why it matters:** Central, Coroutines/Flow-based API to securely store, read, update, and wipe `accessToken` and `refreshToken` off the main thread (ready for OkHttp auth interceptors, token refresh authenticators, and logout flows).
+   - **What was done:** Added `TokenManager` interface and `DataStoreTokenManager` (`accessToken` / `refreshToken` Flows, `getAccessToken()`, `getRefreshToken()`, `saveTokens()`, `saveAccessToken()`, `clearTokens()`, and safe `IOException` handling).
+
+3. **`core/storage/StorageModule.kt`** — *Hilt Storage DI Providers*
+   - **Why it matters:** Makes `TokenCipher` and `TokenManager` injectable as `@Singleton` across networking, auth, and ViewModel layers.
+   - **What was done:** Added `@Provides @Singleton` providers for `TokenCipher` and `TokenManager`.
+
+4. **`app/src/test/.../core/storage/DataStoreTokenManagerTest.kt`** — *Unit Tests*
+   - **Why it matters:** Verifies encryption, decryption, token updates, clearing, and corruption safety without needing an emulator.
+   - **What was done:** Added 4 unit tests using **JUnit + MockK + Turbine + Coroutines Test**.
+
+#### Verification
+- Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 7s (all 4 `DataStoreTokenManagerTest` cases, Hilt codegen, and APK build passed).

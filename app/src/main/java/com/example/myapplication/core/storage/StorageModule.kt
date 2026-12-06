@@ -26,4 +26,20 @@ object StorageModule {
     ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
         produceFile = { context.preferencesDataStoreFile(PREFERENCES_NAME) }
     )
+
+    // [Phase 2 - Step 1] Provided singleton Android Keystore AES-GCM TokenCipher for encrypting tokens
+    @Provides
+    @Singleton
+    fun provideTokenCipher(): TokenCipher = AndroidKeystoreTokenCipher()
+
+    // [Phase 2 - Step 1] Provided singleton TokenManager backed by Jetpack DataStore + TokenCipher
+    @Provides
+    @Singleton
+    fun provideTokenManager(
+        dataStore: DataStore<Preferences>,
+        tokenCipher: TokenCipher
+    ): TokenManager = DataStoreTokenManager(
+        dataStore = dataStore,
+        tokenCipher = tokenCipher
+    )
 }
