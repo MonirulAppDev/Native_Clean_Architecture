@@ -52,3 +52,53 @@ Short, chronological log of each phase and step—showing **which files were tou
 #### Key Notes & Verification
 - **Why KSP `2.3.6` + Hilt `2.60.1`:** Project runs **AGP `9.5.3`**, **Gradle `9.6.0`**, and **Kotlin `2.2.10`** (AGP 9 has built-in Kotlin and does not support `kapt`).
 - **Verified:** Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** (KSP, Hilt, Kotlin compile, APK assembly, unit tests, and Gradle Configuration Cache all passed).
+
+---
+
+### Step 2: Clean Architecture Folder Structure
+
+> All moved/updated lines and new package `.gitkeep` markers are tagged with `[Phase 1 - Step 2]` so you can inspect any file/folder and match it directly with this log.
+
+#### Folder Tree (`app/src/main/java/com/example/myapplication/`)
+
+```text
+├── MainActivity.kt
+├── core/
+│   ├── common/          # Shared utilities, Result wrappers, dispatchers
+│   ├── network/         # Retrofit, OkHttp, interceptors, API config
+│   ├── storage/         # Jetpack DataStore & local storage helpers
+│   └── ui/theme/        # Color.kt, Theme.kt, Type.kt (moved from ui/theme/)
+└── feature/
+    ├── auth/
+    │   ├── data/        # Auth DTOs, API/local sources, repository impl
+    │   ├── domain/      # Auth models, repository interface, use cases
+    │   └── presentation/# Auth Compose screens, ViewModels, UI state
+    └── home/
+        ├── data/        # Home DTOs, API/local sources, repository impl
+        ├── domain/      # Home models, repository interface, use cases
+        └── presentation/# Home Compose screens, ViewModels, UI state
+```
+
+#### Files & Folders Handled (Why It Matters & What Was Done)
+
+1. **`core/network/`, `core/storage/`, `core/common/`** — *Shared Core Infrastructure*
+   - **Why it matters:** Keeps reusable, app-wide code (networking, DataStore, utilities) in one place so features don't duplicate setup logic.
+   - **What was done:** Created each package with a `.gitkeep` file (commented with `[Phase 1 - Step 2]`) so Git tracks the empty packages cleanly.
+
+2. **`core/ui/theme/` (`Color.kt`, `Theme.kt`, `Type.kt`)** — *Centralized App Design System*
+   - **Why it matters:** Theme tokens (colors, typography, Material 3 theme) are shared across every feature, so they belong in `core/ui/theme/` rather than a root `ui/` folder.
+   - **What was done:** Moved `Color.kt`, `Theme.kt`, and `Type.kt` from `ui/theme/` into `core/ui/theme/`, updated their `package` to `com.example.myapplication.core.ui.theme`, and removed the old `ui/` directory.
+
+3. **`MainActivity.kt`** — *App Entry Point*
+   - **Why it matters:** Hosts the root Compose content and wraps the app in `MyApplicationTheme`.
+   - **What was done:** Updated the `MyApplicationTheme` import to `com.example.myapplication.core.ui.theme.MyApplicationTheme`.
+
+4. **`feature/auth/` & `feature/home/` (`data/`, `domain/`, `presentation/`)** — *Feature-First Clean Architecture*
+   - **Why it matters:** Isolates each feature into 3 clear layers so business rules stay independent of UI and network/database frameworks:
+     - **`data/`** — Talks to APIs/DataStore (DTOs, data sources, repository implementations).
+     - **`domain/`** — Pure Kotlin business logic (domain models, repository interfaces, use cases).
+     - **`presentation/`** — UI layer (Jetpack Compose screens, ViewModels, UI state/events).
+   - **What was done:** Created `data/`, `domain/`, and `presentation/` packages under both `feature/auth/` and `feature/home/` with `[Phase 1 - Step 2]` `.gitkeep` markers.
+
+#### Verification
+- Ran `.\gradlew.bat testDebugUnitTest assembleDebug` — **BUILD SUCCESSFUL** in 3s (all theme moves, updated imports, KSP/Hilt tasks, and unit tests passed).

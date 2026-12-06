@@ -1,4 +1,5 @@
-package com.example.myapplication.ui.theme
+// [Phase 1 - Step 2] Moved Typography definitions from ui.theme into core.ui.theme
+package com.example.myapplication.core.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
